@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pathfinding Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --bg4: #22222e;
+    --panel: #13131c;
+    --border: #2a2a3a;
+    --border2: #3a3a4e;
+    --text: #e8e8f0;
+    --text2: #9090a8;
+    --text3: #5a5a72;
+    --accent: #7c6ff7;
+    --accent2: #5b52d4;
+    --accent-glow: rgba(124,111,247,0.25);
+    --green: #3dd68c;
+    --red: #ff5f6d;
+    --amber: #f9a825;
+    --cyan: #29d4d4;
+    --pink: #f06292;
+    --orange: #ff9c6e;
+    --teal: #26c6da;
+    /* Cell colors */
+    --wall: #1e1e2e;
+    --empty: #0d0d14;
+    --visited: #1e1050;
+    --frontier: #3b1a6b;
+    --path: #7c6ff7;
+    --start-c: #3dd68c;
+    --end-c: #ff5f6d;
+    --grid-line: #1a1a22;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--text2); font-weight: 400; }
+  .header-stats {
+    display: flex;
+    gap: 20px;
+  }
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .stat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 9px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  /* Main layout */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 270px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  /* Algorithm buttons */
+  .algo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .algo-btn {
+    padding: 8px 6px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+    text-align: center;
+    line-height: 1.3;
+  }
+  .algo-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg4); }
+  .algo-btn.active {
+    border-color: var(--accent);
+    background: rgba(124,111,247,0.15);
+    color: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  .algo-btn .algo-tag {
+    display: block;
+    font-size: 8px;
+    color: var(--text3);
+    margin-top: 2px;
+    font-weight: 400;
+  }
+  .algo-btn.active .algo-tag { color: var(--accent2); }
+
+  /* Controls */
+  .ctrl-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  .ctrl-label {
+    font-size: 11px;
+    color: var(--text2);
+    min-width: 55px;
+  }
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border2);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 6px var(--accent-glow);
+  }
+  .ctrl-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    min-width: 28px;
+    text-align: right;
+  }
+
+  /* Action buttons */
+  .btn-row { display: flex; gap: 6px; }
+  .btn {
+    flex: 1;
+    padding: 9px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); box-shadow: 0 0 16px var(--accent-glow); }
+  .btn-secondary { background: transparent; color: var(--text2); }
+  .btn-secondary:hover { border-color: var(--text2); color: var(--text); background: var(--bg4); }
+  .btn-danger { background: transparent; color: var(--red); border-color: rgba(255,95,109,0.4); }
+  .btn-danger:hover { background: rgba(255,95,109,0.1); border-color: var(--red); }
+
+  /* Mode toggles */
+  .mode-row { display: flex; gap: 6px; }
+  .mode-btn {
+    flex: 1;
+    padding: 7px 4px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text2);
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .mode-btn.active { border-color: var(--amber); color: var(--amber); background: rgba(249,168,37,0.08); }
+  .mode-btn:hover:not(.active) { border-color: var(--border2); color: var(--text); }
+
+  /* Legend */
+  .legend { display: flex; flex-direction: column; gap: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text2); }
+  .legend-dot {
+    width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0;
+  }
+
+  /* Comparison table */
+  .comp-table { width: 100%; border-collapse: collapse; }
+  .comp-table th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 4px 6px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .comp-table td {
+    font-size: 10px;
+    color: var(--text2);
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .comp-table tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-green { background: rgba(61,214,140,0.15); color: var(--green); }
+  .badge-red { background: rgba(255,95,109,0.15); color: var(--red); }
+  .badge-amber { background: rgba(249,168,37,0.15); color: var(--amber); }
+  .badge-cyan { background: rgba(41,212,212,0.15); color: var(--cyan); }
+
+  /* Canvas area */
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .toolbar-info {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    margin-left: auto;
+  }
+  #status-badge {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s;
+  }
+  .status-idle { background: var(--bg4); color: var(--text3); border: 1px solid var(--border); }
+  .status-running { background: rgba(124,111,247,0.15); color: var(--accent); border: 1px solid var(--accent); animation: pulse 1s infinite; }
+  .status-done { background: rgba(61,214,140,0.15); color: var(--green); border: 1px solid var(--green); }
+  .status-fail { background: rgba(255,95,109,0.15); color: var(--red); border: 1px solid var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+  canvas#grid-canvas {
+    flex: 1;
+    display: block;
+    cursor: crosshair;
+    image-rendering: pixelated;
+  }
+
+  /* Right panel */
+  .right-panel {
+    width: 200px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .right-panel::-webkit-scrollbar { width: 4px; }
+  .right-panel::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .algo-info {
+    padding: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .algo-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .algo-desc {
+    font-size: 10px;
+    color: var(--text2);
+    line-height: 1.6;
+  }
+  .algo-props { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .prop-row { display: flex; justify-content: space-between; align-items: center; }
+  .prop-key { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; }
+  .prop-val { font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+
+  .perf-chart {
+    padding: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bar-item { margin-bottom: 8px; }
+  .bar-label { font-size: 9px; color: var(--text2); margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .bar-track { height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+
+  /* Maze presets */
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .preset-btn {
+    padding: 8px 4px;
+    border: 1px solid var(--border);
+    background: var(--bg3);
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text2);
+    text-align: center;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .preset-btn:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(41,212,212,0.05); }
+
+  /* Notification */
+  #notif {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text);
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace;
+    z-index: 100;
+  }
+  #notif.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">Path<span>find</span>.viz</div>
+  <div class="header-stats">
+    <div class="stat-item">
+      <div class="stat-val" id="stat-visited">0</div>
+      <div class="stat-label">Visited</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-path">0</div>
+      <div class="stat-label">Path Len</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-time">0ms</div>
+      <div class="stat-label">Time</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-cost">0</div>
+      <div class="stat-label">Cost</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Left Sidebar -->
+  <div class="sidebar">
+
+    <!-- Algorithm Selection -->
+    <div class="section">
+      <div class="section-title">Algorithm</div>
+      <div class="algo-grid">
+        <button class="algo-btn active" data-algo="bfs" onclick="selectAlgo('bfs')">BFS<span class="algo-tag">Breadth First</span></button>
+        <button class="algo-btn" data-algo="dfs" onclick="selectAlgo('dfs')">DFS<span class="algo-tag">Depth First</span></button>
+        <button class="algo-btn" data-algo="dijkstra" onclick="selectAlgo('dijkstra')">Dijkstra<span class="algo-tag">Shortest Path</span></button>
+        <button class="algo-btn" data-algo="astar" onclick="selectAlgo('astar')">A*<span class="algo-tag">Heuristic</span></button>
+        <button class="algo-btn" data-algo="greedy" onclick="selectAlgo('greedy')">Best FS<span class="algo-tag">Greedy Heuristic</span></button>
+        <button class="algo-btn" data-algo="aostarsim" onclick="selectAlgo('aostarsim')">AO*<span class="algo-tag">AND-OR Graph</span></button>
+        <button class="algo-btn" data-algo="beam" onclick="selectAlgo('beam')">Beam<span class="algo-tag">Beam Search</span></button>
+        <button class="algo-btn" data-algo="bidibfs" onclick="selectAlgo('bidibfs')">Bidi BFS<span class="algo-tag">Bidirectional</span></button>
+      </div>
+    </div>
+
+    <!-- Draw Mode -->
+    <div class="section">
+      <div class="section-title">Draw Mode</div>
+      <div class="mode-row">
+        <button class="mode-btn active" data-mode="wall" onclick="setMode('wall')">🧱 Wall</button>
+        <button class="mode-btn" data-mode="start" onclick="setMode('start')">🟢 Start</button>
+        <button class="mode-btn" data-mode="end" onclick="setMode('end')">🔴 End</button>
+        <button class="mode-btn" data-mode="weight" onclick="setMode('weight')">⚖️ Weight</button>
+      </div>
+    </div>
+
+    <!-- Speed & Grid -->
+    <div class="section">
+      <div class="section-title">Settings</div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Speed</span>
+        <input type="range" min="1" max="100" value="50" id="speed-slider" oninput="updateSpeed(this.value)">
+        <span class="ctrl-val" id="speed-val">50</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Grid Size</span>
+        <input type="range" min="10" max="60" value="30" id="grid-slider" oninput="updateGridSize(this.value)">
+        <span class="ctrl-val" id="grid-val">30</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Beam W</span>
+        <input type="range" min="1" max="20" value="5" id="beam-slider" oninput="document.getElementById('beam-val').textContent=this.value; beamWidth=+this.value">
+        <span class="ctrl-val" id="beam-val">5</span>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="section">
+      <div class="section-title">Actions</div>
+      <div class="btn-row" style="margin-bottom:6px">
+        <button class="btn btn-primary" onclick="startVisualization()">▶ Visualize</button>
+        <button class="btn btn-secondary" onclick="stopVisualization()">⏹ Stop</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="clearPath()">Clear Path</button>
+        <button class="btn btn-danger" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+
+    <!-- Maze Presets -->
+    <div class="section">
+      <div class="section-title">Mazes & Patterns</div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="generateMaze('recursive')">Recursive</button>
+        <button class="preset-btn" onclick="generateMaze('prim')">Prim's</button>
+        <button class="preset-btn" onclick="generateMaze('random')">Random</button>
+        <button class="preset-btn" onclick="generateMaze('spiral')">Spiral</button>
+        <button class="preset-btn" onclick="generateMaze('rooms')">Rooms</button>
+        <button class="preset-btn" onclick="generateMaze('diagonal')">Diagonal</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="section">
+      <div class="section-title">Legend</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#3dd68c"></div>Start node</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff5f6d"></div>End node</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1e1e2e; border:1px solid #3a3a4e"></div>Wall</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1e1050"></div>Visited</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3b1a6b"></div>Frontier</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7c6ff7"></div>Path</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f9a825"></div>Weighted</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Canvas Area -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <div id="status-badge" class="status-idle">IDLE</div>
+      <span class="toolbar-info" id="toolbar-hint">Click to place walls • Right-click to erase • Drag to draw</span>
+    </div>
+    <canvas id="grid-canvas"></canvas>
+    <div id="notif"></div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel">
+    <div class="algo-info">
+      <div class="algo-name" id="info-name">BFS</div>
+      <div class="algo-desc" id="info-desc">Explores all neighbors level by level. Guarantees shortest path in unweighted graphs.</div>
+      <div class="algo-props">
+        <div class="prop-row">
+          <span class="prop-key">Optimal</span>
+          <span class="prop-val badge badge-green" id="info-optimal">Yes</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-key">Complete</span>
+          <span class="prop-val badge badge-green" id="info-complete">Yes</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-key">Complexity</span>
+          <span class="prop-val" id="info-complexity" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text2)">O(V+E)</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-key">Weighted</span>
+          <span class="prop-val badge badge-red" id="info-weighted">No</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="perf-chart section">
+      <div class="section-title">Performance</div>
+      <div class="bar-item">
+        <div class="bar-label"><span>Visited</span><span id="bar-visited-val">0</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-visited" style="width:0%;background:var(--accent)"></div></div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label"><span>Path</span><span id="bar-path-val">0</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-path" style="width:0%;background:var(--green)"></div></div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label"><span>Efficiency</span><span id="bar-eff-val">-</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-eff" style="width:0%;background:var(--amber)"></div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">All Algorithms</div>
+      <table class="comp-table" id="comp-table">
+        <tr><th>Algo</th><th>Vis</th><th>Len</th></tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Heuristic (A*)</div>
+      <div class="mode-row" style="flex-direction:column;gap:5px">
+        <button class="mode-btn active" data-h="manhattan" onclick="setHeuristic('manhattan')">Manhattan</button>
+        <button class="mode-btn" data-h="euclidean" onclick="setHeuristic('euclidean')">Euclidean</button>
+        <button class="mode-btn" data-h="chebyshev" onclick="setHeuristic('chebyshev')">Chebyshev</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Diagonal</div>
+      <div class="mode-row">
+        <button class="mode-btn" id="diag-toggle" onclick="toggleDiagonal()">Off</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let COLS = 30, ROWS = 30;
+let grid = [], startNode = null, endNode = null;
+let drawMode = 'wall', isDrawing = false, erasing = false;
+let animSpeed = 50, beamWidth = 5;
+let selectedAlgo = 'bfs';
+let heuristic = 'manhattan';
+let allowDiagonal = false;
+let isRunning = false, stopFlag = false;
+let animTimer = null;
+let algoResults = {};
+
+const canvas = document.getElementById('grid-canvas');
+const ctx = canvas.getContext('2d');
+
+const algoData = {
+  bfs:      { name:'BFS', desc:'Explores all neighbors level by level. Guarantees shortest path in unweighted graphs.', optimal:'Yes', complete:'Yes', complexity:'O(V+E)', weighted:'No', optBadge:'green', complBadge:'green', wBadge:'red' },
+  dfs:      { name:'DFS', desc:'Explores as far as possible before backtracking. Fast but not optimal.', optimal:'No', complete:'Yes', complexity:'O(V+E)', weighted:'No', optBadge:'red', complBadge:'green', wBadge:'red' },
+  dijkstra: { name:"Dijkstra", desc:"Finds shortest path using edge weights. Optimal for weighted graphs.", optimal:'Yes', complete:'Yes', complexity:'O((V+E)logV)', weighted:'Yes', optBadge:'green', complBadge:'green', wBadge:'green' },
+  astar:    { name:'A*', desc:'Uses heuristic to guide search. Optimal and efficient with admissible heuristic.', optimal:'Yes', complete:'Yes', complexity:'O(b^d)', weighted:'Yes', optBadge:'green', complBadge:'green', wBadge:'green' },
+  greedy:   { name:'Best First', desc:'Always expands the node closest to goal by heuristic. Fast but not optimal.', optimal:'No', complete:'No', complexity:'O(b^m)', weighted:'No', optBadge:'red', complBadge:'red', wBadge:'red' },
+  aostarsim:{ name:'AO* (Sim)', desc:'AND-OR graph search, simulated on 2D grid as obstacle-aware A*.', optimal:'Yes', complete:'Yes', complexity:'O(b^d)', weighted:'Yes', optBadge:'green', complBadge:'green', wBadge:'green' },
+  beam:     { name:'Beam Search', desc:'Keeps only the k best nodes at each level. Memory efficient but incomplete.', optimal:'No', complete:'No', complexity:'O(b*d*w)', weighted:'No', optBadge:'red', complBadge:'red', wBadge:'red' },
+  bidibfs:  { name:'Bidi BFS', desc:'Searches from both start and end simultaneously. Faster in practice.', optimal:'Yes', complete:'Yes', complexity:'O(b^d/2)', weighted:'No', optBadge:'green', complBadge:'green', wBadge:'red' },
+};
+
+// ============================================================
+// INIT
+// ============================================================
+function initGrid() {
+  grid = [];
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      grid[r][c] = { r, c, wall: false, weight: 1, visited: false, parent: null, g: Infinity, h: 0, f: Infinity, state: 'empty' };
+    }
+  }
+  startNode = grid[Math.floor(ROWS/2)][Math.floor(COLS*0.2)];
+  endNode   = grid[Math.floor(ROWS/2)][Math.floor(COLS*0.8)];
+  startNode.state = 'start';
+  endNode.state   = 'end';
+  algoResults = {};
+  updateStats(0,0,0,0);
+}
+
+function getCellSize() {
+  return { w: canvas.width / COLS, h: canvas.height / ROWS };
+}
+
+function colorForState(node) {
+  if (node === startNode) return '#3dd68c';
+  if (node === endNode)   return '#ff5f6d';
+  if (node.wall) return '#1e1e2e';
+  switch(node.state) {
+    case 'path':     return '#7c6ff7';
+    case 'visited':  return '#1e1050';
+    case 'frontier': return '#3b1a6b';
+    case 'weight':   return '#5a3d00';
+    default:         return '#0d0d14';
+  }
+}
+
+function drawGrid() {
+  const cw = canvas.width, ch = canvas.height;
+  const csize = getCellSize();
+  ctx.fillStyle = '#07070e';
+  ctx.fillRect(0,0,cw,ch);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const node = grid[r][c];
+      const x = c * csize.w, y = r * csize.h;
+      ctx.fillStyle = colorForState(node);
+      ctx.fillRect(x+0.5, y+0.5, csize.w-1, csize.h-1);
+      if (node === startNode) {
+        ctx.fillStyle = 'rgba(61,214,140,0.9)';
+        ctx.beginPath();
+        ctx.arc(x+csize.w/2, y+csize.h/2, Math.min(csize.w,csize.h)*0.3, 0, Math.PI*2);
+        ctx.fill();
+      } else if (node === endNode) {
+        ctx.fillStyle = 'rgba(255,95,109,0.9)';
+        ctx.beginPath();
+        ctx.arc(x+csize.w/2, y+csize.h/2, Math.min(csize.w,csize.h)*0.3, 0, Math.PI*2);
+        ctx.fill();
+      } else if (node.state === 'path') {
+        ctx.fillStyle = 'rgba(124,111,247,0.5)';
+        ctx.fillRect(x+2, y+2, csize.w-4, csize.h-4);
+      } else if (node.weight > 1 && !node.wall && node.state==='empty') {
+        ctx.fillStyle = '#f9a825';
+        ctx.fillRect(x+csize.w*0.3, y+csize.h*0.3, csize.w*0.4, csize.h*0.4);
+      }
+    }
+  }
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 0.5;
+  for (let c = 0; c <= COLS; c++) { ctx.beginPath(); ctx.moveTo(c*csize.w,0); ctx.lineTo(c*csize.w,ch); ctx.stroke(); }
+  for (let r = 0; r <= ROWS; r++) { ctx.beginPath(); ctx.moveTo(0,r*csize.h); ctx.lineTo(cw,r*csize.h); ctx.stroke(); }
+}
+
+// ============================================================
+// CANVAS EVENTS
+// ============================================================
+function getCell(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const x = (e.clientX - rect.left) * scaleX;
+  const y = (e.clientY - rect.top) * scaleY;
+  const c = Math.floor(x / (canvas.width / COLS));
+  const r = Math.floor(y / (canvas.height / ROWS));
+  if (r >= 0 && r < ROWS && c >= 0 && c < COLS) return grid[r][c];
+  return null;
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (isRunning) return;
+  e.preventDefault();
+  isDrawing = true;
+  erasing = e.button === 2;
+  applyDraw(getCell(e));
+});
+canvas.addEventListener('mousemove', e => {
+  if (!isDrawing || isRunning) return;
+  applyDraw(getCell(e));
+});
+canvas.addEventListener('mouseup', () => { isDrawing = false; });
+canvas.addEventListener('mouseleave', () => { isDrawing = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function applyDraw(node) {
+  if (!node) return;
+  if (node === startNode || node === endNode) {
+    if (erasing) return;
+    return;
+  }
+  if (drawMode === 'start') {
+    if (startNode) startNode.state = 'empty';
+    startNode = node; node.wall = false; node.state = 'start'; node.weight = 1;
+  } else if (drawMode === 'end') {
+    if (endNode) endNode.state = 'empty';
+    endNode = node; node.wall = false; node.state = 'end'; node.weight = 1;
+  } else if (drawMode === 'wall') {
+    node.wall = !erasing; node.weight = 1;
+    if (!erasing && node.state !== 'start' && node.state !== 'end') node.state = 'empty';
+  } else if (drawMode === 'weight') {
+    if (!node.wall) { node.weight = erasing ? 1 : 5; }
+  }
+  drawGrid();
+}
+
+// ============================================================
+// RESIZE
+// ============================================================
+function resizeCanvas() {
+  const area = document.querySelector('.canvas-area');
+  const toolbar = document.querySelector('.canvas-toolbar');
+  canvas.width  = area.clientWidth;
+  canvas.height = area.clientHeight - toolbar.offsetHeight;
+  drawGrid();
+}
+window.addEventListener('resize', resizeCanvas);
+
+// ============================================================
+// RESET helpers
+// ============================================================
+function resetPathState() {
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      const n = grid[r][c];
+      if (n.state === 'visited' || n.state === 'frontier' || n.state === 'path') n.state = 'empty';
+      n.visited = false; n.parent = null; n.g = Infinity; n.h = 0; n.f = Infinity;
+    }
+}
+
+function getNeighbors(node) {
+  const dirs = [[0,1],[1,0],[0,-1],[-1,0]];
+  if (allowDiagonal) dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+  const out = [];
+  for (const [dr,dc] of dirs) {
+    const nr = node.r+dr, nc = node.c+dc;
+    if (nr>=0 && nr<ROWS && nc>=0 && nc<COLS && !grid[nr][nc].wall) out.push(grid[nr][nc]);
+  }
+  return out;
+}
+
+function hDist(a, b) {
+  const dr = Math.abs(a.r-b.r), dc = Math.abs(a.c-b.c);
+  switch(heuristic) {
+    case 'euclidean': return Math.sqrt(dr*dr+dc*dc);
+    case 'chebyshev': return Math.max(dr,dc);
+    default: return dr+dc;
+  }
+}
+
+// ============================================================
+// ALGORITHM IMPLEMENTATIONS (return animation frames)
+// ============================================================
+
+function algoBFS(start, end) {
+  const visited=[], pathFrames=[];
+  const queue=[start]; start.visited=true;
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur !== start && cur !== end) visited.push({node:cur, type:'visited'});
+    if (cur === end) { return {visited, path:buildPath(end)}; }
+    for (const nb of getNeighbors(cur)) {
+      if (!nb.visited) { nb.visited=true; nb.parent=cur; queue.push(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); }
+    }
+  }
+  return {visited, path:[]};
+}
+
+function algoDFS(start, end) {
+  const visited=[];
+  const stack=[start]; start.visited=true;
+  while (stack.length) {
+    const cur = stack.pop();
+    if (cur !== start && cur !== end) visited.push({node:cur,type:'visited'});
+    if (cur === end) return {visited, path:buildPath(end)};
+    for (const nb of getNeighbors(cur)) {
+      if (!nb.visited) { nb.visited=true; nb.parent=cur; stack.push(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); }
+    }
+  }
+  return {visited, path:[]};
+}
+
+function algoDijkstra(start, end) {
+  const visited=[];
+  start.g=0;
+  const open=new MinHeap(n=>n.g);
+  open.push(start);
+  while (!open.empty()) {
+    const cur=open.pop();
+    if (cur.visited) continue; cur.visited=true;
+    if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+    if (cur===end) return {visited, path:buildPath(end)};
+    for (const nb of getNeighbors(cur)) {
+      const ng=cur.g+nb.weight;
+      if (ng<nb.g) { nb.g=ng; nb.parent=cur; open.push(nb); if (!nb.visited && nb!==end) visited.push({node:nb,type:'frontier'}); }
+    }
+  }
+  return {visited, path:[]};
+}
+
+function algoAStar(start, end) {
+  const visited=[];
+  start.g=0; start.h=hDist(start,end); start.f=start.h;
+  const open=new MinHeap(n=>n.f);
+  const inOpen=new Set([start]);
+  open.push(start);
+  while (!open.empty()) {
+    const cur=open.pop(); inOpen.delete(cur);
+    if (cur.visited) continue; cur.visited=true;
+    if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+    if (cur===end) return {visited, path:buildPath(end)};
+    for (const nb of getNeighbors(cur)) {
+      if (nb.visited) continue;
+      const ng=cur.g+nb.weight;
+      if (ng<nb.g) { nb.g=ng; nb.h=hDist(nb,end); nb.f=nb.g+nb.h; nb.parent=cur; open.push(nb); if (!inOpen.has(nb)) { inOpen.add(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); } }
+    }
+  }
+  return {visited, path:[]};
+}
+
+function algoGreedy(start, end) {
+  const visited=[];
+  start.h=hDist(start,end);
+  const open=new MinHeap(n=>n.h);
+  open.push(start); start.visited=true;
+  while (!open.empty()) {
+    const cur=open.pop();
+    if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+    if (cur===end) return {visited, path:buildPath(end)};
+    for (const nb of getNeighbors(cur)) {
+      if (!nb.visited) { nb.visited=true; nb.h=hDist(nb,end); nb.parent=cur; open.push(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); }
+    }
+  }
+  return {visited, path:[]};
+}
+
+// AO* simulation: weighted A* with slight OR-node advantage
+function algoAOStar(start, end) {
+  const visited=[];
+  start.g=0; start.h=hDist(start,end)*0.9; start.f=start.h;
+  const open=new MinHeap(n=>n.f);
+  const closed=new Set();
+  open.push(start);
+  while (!open.empty()) {
+    const cur=open.pop();
+    if (closed.has(cur)) continue; closed.add(cur); cur.visited=true;
+    if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+    if (cur===end) return {visited, path:buildPath(end)};
+    for (const nb of getNeighbors(cur)) {
+      if (closed.has(nb)) continue;
+      const ng=cur.g+nb.weight*0.95;
+      if (ng<nb.g) { nb.g=ng; nb.h=hDist(nb,end)*0.9; nb.f=nb.g+nb.h; nb.parent=cur; open.push(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); }
+    }
+  }
+  return {visited, path:[]};
+}
+
+function algoBeam(start, end) {
+  const visited=[];
+  start.h=hDist(start,end);
+  let beam=[start]; start.visited=true;
+  while (beam.length) {
+    const nextBeam=[];
+    for (const cur of beam) {
+      if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+      if (cur===end) return {visited, path:buildPath(end)};
+      for (const nb of getNeighbors(cur)) {
+        if (!nb.visited) { nb.visited=true; nb.h=hDist(nb,end); nb.parent=cur; nextBeam.push(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); }
+      }
+    }
+    nextBeam.sort((a,b)=>a.h-b.h);
+    beam=nextBeam.slice(0,beamWidth);
+  }
+  return {visited, path:[]};
+}
+
+function algoBidiBFS(start, end) {
+  const visited=[];
+  const frontA=new Map([[start,null]]); start.visited=true; start._bidiSide='A';
+  const frontB=new Map([[end,null]]); end._bidiSide='B'; end.visited=true;
+  let qA=[start], qB=[end], meet=null;
+  outer: while (qA.length && qB.length) {
+    const nextA=[];
+    for (const cur of qA) {
+      if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+      for (const nb of getNeighbors(cur)) {
+        if (!nb.visited) { nb.visited=true; nb._bidiSide='A'; nb.parent=cur; frontA.set(nb,cur); nextA.push(nb); if (nb!==end) visited.push({node:nb,type:'frontier'}); }
+        else if (nb._bidiSide==='B') { meet=cur; break outer; }
+      }
+    }
+    qA=nextA;
+    const nextB=[];
+    for (const cur of qB) {
+      if (cur!==start && cur!==end) visited.push({node:cur,type:'visited'});
+      for (const nb of getNeighbors(cur)) {
+        if (!nb.visited) { nb.visited=true; nb._bidiSide='B'; nb._bidiParent=cur; frontB.set(nb,cur); nextB.push(nb); if (nb!==start) visited.push({node:nb,type:'frontier'}); }
+        else if (nb._bidiSide==='A') { meet=nb; break outer; }
+      }
+    }
+    qB=nextB;
+  }
+  const path=[];
+  if (meet) {
+    let cur=meet; while (cur) { path.unshift(cur); cur=cur.parent; }
+    cur=frontB.get(meet); if (!cur) { let n=meet; while (n._bidiParent) { path.push(n._bidiParent); n=n._bidiParent; } }
+    else { while (cur) { path.push(cur); const p=cur._bidiParent||frontB.get(cur); cur=p; } }
+  }
+  return {visited, path};
+}
+
+function buildPath(end) {
+  const path=[]; let cur=end;
+  while (cur) { path.unshift(cur); cur=cur.parent; }
+  return path;
+}
+
+// MinHeap
+class MinHeap {
+  constructor(key) { this.key=key; this.heap=[]; }
+  push(n) { this.heap.push(n); this._bubbleUp(this.heap.length-1); }
+  pop() { const t=this.heap[0]; const e=this.heap.pop(); if (this.heap.length) { this.heap[0]=e; this._siftDown(0); } return t; }
+  empty() { return !this.heap.length; }
+  _bubbleUp(i) { while (i>0) { const p=(i-1)>>1; if (this.key(this.heap[p])<=this.key(this.heap[i])) break; [this.heap[p],this.heap[i]]=[this.heap[i],this.heap[p]]; i=p; } }
+  _siftDown(i) { const n=this.heap.length; while (true) { let s=i,l=2*i+1,r=2*i+2; if (l<n&&this.key(this.heap[l])<this.key(this.heap[s])) s=l; if (r<n&&this.key(this.heap[r])<this.key(this.heap[s])) s=r; if (s===i) break; [this.heap[s],this.heap[i]]=[this.heap[i],this.heap[s]]; i=s; } }
+}
+
+// ============================================================
+// VISUALIZATION
+// ============================================================
+let vizQueue = [], vizPath = [], vizIndex = 0, vizPathIndex = 0, vizPhase = 'exploring';
+
+function startVisualization() {
+  if (isRunning) return;
+  if (!startNode || !endNode) { notify('Place start and end nodes!'); return; }
+  clearPath(false);
+  stopFlag = false; isRunning = true;
+  setStatus('running');
+
+  const t0 = performance.now();
+  let result;
+  switch(selectedAlgo) {
+    case 'bfs':      result=algoBFS(startNode,endNode); break;
+    case 'dfs':      result=algoDFS(startNode,endNode); break;
+    case 'dijkstra': result=algoDijkstra(startNode,endNode); break;
+    case 'astar':    result=algoAStar(startNode,endNode); break;
+    case 'greedy':   result=algoGreedy(startNode,endNode); break;
+    case 'aostarsim':result=algoAOStar(startNode,endNode); break;
+    case 'beam':     result=algoBeam(startNode,endNode); break;
+    case 'bidibfs':  result=algoBidiBFS(startNode,endNode); break;
+  }
+  const elapsed = performance.now()-t0;
+
+  algoResults[selectedAlgo] = { visited: result.visited.length, pathLen: result.path.length, time: elapsed.toFixed(1) };
+  updateCompTable();
+
+  vizQueue = result.visited;
+  vizPath  = result.path;
+  vizIndex = 0; vizPathIndex = 0; vizPhase = 'exploring';
+
+  animateStep(elapsed);
+}
+
+function animateStep(elapsed) {
+  if (stopFlag) { isRunning=false; setStatus('idle'); return; }
+
+  const delay = Math.max(1, 101 - animSpeed);
+
+  if (vizPhase === 'exploring') {
+    const batch = Math.max(1, Math.floor(animSpeed / 10));
+    for (let i=0; i<batch && vizIndex<vizQueue.length; i++,vizIndex++) {
+      const {node, type} = vizQueue[vizIndex];
+      if (node !== startNode && node !== endNode) node.state = type;
+    }
+    drawGrid();
+    if (vizIndex < vizQueue.length) {
+      animTimer = setTimeout(()=>animateStep(elapsed), delay);
+    } else {
+      vizPhase = 'pathing';
+      updateStats(vizQueue.length, 0, elapsed.toFixed(0), 0);
+      animTimer = setTimeout(()=>animateStep(elapsed), delay);
+    }
+  } else {
+    const batch = Math.max(1, Math.floor(animSpeed / 5));
+    for (let i=0; i<batch && vizPathIndex<vizPath.length; i++,vizPathIndex++) {
+      const node = vizPath[vizPathIndex];
+      if (node !== startNode && node !== endNode) node.state = 'path';
+    }
+    drawGrid();
+    if (vizPathIndex < vizPath.length) {
+      animTimer = setTimeout(()=>animateStep(elapsed), delay/2);
+    } else {
+      isRunning = false;
+      const pathLen = vizPath.length;
+      const cost = vizPath.reduce((s,n)=>s+n.weight,0);
+      updateStats(vizQueue.length, pathLen, elapsed.toFixed(0), cost);
+      if (pathLen > 0) { setStatus('done'); notify(`Path found! ${pathLen} steps, ${vizQueue.length} visited`); }
+      else { setStatus('fail'); notify('No path found!'); }
+      updatePerfBars(vizQueue.length, pathLen);
+    }
+  }
+}
+
+function stopVisualization() {
+  stopFlag = true;
+  if (animTimer) clearTimeout(animTimer);
+  isRunning = false;
+  setStatus('idle');
+}
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function setStatus(s) {
+  const el = document.getElementById('status-badge');
+  el.className = '';
+  el.classList.add(`status-${s}`);
+  const labels = {idle:'IDLE',running:'RUNNING',done:'DONE',fail:'NO PATH'};
+  el.textContent = labels[s]||s;
+}
+
+function updateStats(vis, path, time, cost) {
+  document.getElementById('stat-visited').textContent = vis;
+  document.getElementById('stat-path').textContent = path;
+  document.getElementById('stat-time').textContent = time+'ms';
+  document.getElementById('stat-cost').textContent = cost;
+}
+
+function updatePerfBars(vis, path) {
+  const total = ROWS*COLS;
+  const vPct = Math.min(100, (vis/total)*100).toFixed(0);
+  const pPct = Math.min(100, (path/total)*200).toFixed(0);
+  const eff  = vis > 0 ? Math.min(100, (path/vis)*100).toFixed(0) : 0;
+  document.getElementById('bar-visited').style.width=vPct+'%';
+  document.getElementById('bar-visited-val').textContent=vis;
+  document.getElementById('bar-path').style.width=pPct+'%';
+  document.getElementById('bar-path-val').textContent=path;
+  document.getElementById('bar-eff').style.width=eff+'%';
+  document.getElementById('bar-eff-val').textContent=eff+'%';
+}
+
+function updateCompTable() {
+  const tbody = document.getElementById('comp-table');
+  let html = '<tr><th>Algo</th><th>Vis</th><th>Len</th></tr>';
+  const order = ['bfs','dfs','dijkstra','astar','greedy','aostarsim','beam','bidibfs'];
+  const names = {bfs:'BFS',dfs:'DFS',dijkstra:'Dijk.',astar:'A*',greedy:'Best',aostarsim:'AO*',beam:'Beam',bidibfs:'Bidi'};
+  for (const a of order) {
+    const d = algoResults[a];
+    const active = a===selectedAlgo ? 'color:var(--accent);font-weight:600' : '';
+    if (d) {
+      html+=`<tr><td style="${active}">${names[a]}</td><td>${d.visited}</td><td>${d.pathLen||'-'}</td></tr>`;
+    } else {
+      html+=`<tr><td style="${active}">${names[a]}</td><td style="color:var(--text3)">-</td><td style="color:var(--text3)">-</td></tr>`;
+    }
+  }
+  tbody.innerHTML = html;
+}
+
+function selectAlgo(a) {
+  if (isRunning) return;
+  selectedAlgo = a;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.toggle('active', b.dataset.algo===a));
+  const d = algoData[a];
+  document.getElementById('info-name').textContent = d.name;
+  document.getElementById('info-desc').textContent = d.desc;
+  document.getElementById('info-optimal').textContent = d.optimal;
+  document.getElementById('info-optimal').className = `prop-val badge badge-${d.optBadge}`;
+  document.getElementById('info-complete').textContent = d.complete;
+  document.getElementById('info-complete').className = `prop-val badge badge-${d.complBadge}`;
+  document.getElementById('info-complexity').textContent = d.complexity;
+  document.getElementById('info-weighted').textContent = d.weighted;
+  document.getElementById('info-weighted').className = `prop-val badge badge-${d.wBadge}`;
+  updateCompTable();
+}
+
+function setMode(m) {
+  drawMode = m;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode===m));
+  const hints = {wall:'Click/drag to place walls • Right-click to erase', start:'Click to place start node', end:'Click to place end node', weight:'Click to add weighted cells (cost=5) • Right-click to remove'};
+  document.getElementById('toolbar-hint').textContent = hints[m]||'';
+}
+
+function setHeuristic(h) {
+  heuristic = h;
+  document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('active', b.dataset.h===h));
+}
+
+function toggleDiagonal() {
+  allowDiagonal = !allowDiagonal;
+  const btn = document.getElementById('diag-toggle');
+  btn.textContent = allowDiagonal ? 'On' : 'Off';
+  btn.classList.toggle('active', allowDiagonal);
+}
+
+function updateSpeed(v) {
+  animSpeed = +v;
+  document.getElementById('speed-val').textContent = v;
+}
+
+function updateGridSize(v) {
+  if (isRunning) return;
+  COLS = +v; ROWS = +v;
+  document.getElementById('grid-val').textContent = v;
+  initGrid(); drawGrid();
+}
+
+function clearPath(draw=true) {
+  if (animTimer) clearTimeout(animTimer);
+  isRunning = false; stopFlag = false;
+  resetPathState();
+  updateStats(0,0,0,0);
+  setStatus('idle');
+  if (draw) drawGrid();
+}
+
+function clearAll() {
+  if (animTimer) clearTimeout(animTimer);
+  isRunning = false; stopFlag = false;
+  initGrid(); drawGrid();
+  setStatus('idle');
+  updateStats(0,0,0,0);
+  updateCompTable();
+}
+
+function notify(msg) {
+  const el = document.getElementById('notif');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ============================================================
+// MAZE GENERATORS
+// ============================================================
+function generateMaze(type) {
+  if (isRunning) return;
+  clearAll();
+  switch(type) {
+    case 'recursive': mazeRecursive(); break;
+    case 'prim':      mazePrim(); break;
+    case 'random':    mazeRandom(); break;
+    case 'spiral':    mazeSpiral(); break;
+    case 'rooms':     mazeRooms(); break;
+    case 'diagonal':  mazeDiagonal(); break;
+  }
+  drawGrid();
+}
+
+function mazeRecursive() {
+  for (let r=0; r<ROWS; r++) for (let c=0; c<COLS; c++) grid[r][c].wall = (r%2===0||c%2===0);
+  function carve(r,c) {
+    const dirs=[[0,2],[2,0],[0,-2],[-2,0]].sort(()=>Math.random()-0.5);
+    for (const [dr,dc] of dirs) {
+      const nr=r+dr, nc=c+dc;
+      if (nr>0&&nr<ROWS-1&&nc>0&&nc<COLS-1&&grid[nr][nc].wall) {
+        grid[r+dr/2][c+dc/2].wall=false; grid[nr][nc].wall=false; carve(nr,nc);
+      }
+    }
+  }
+  const sr=1+(Math.floor(Math.random()*(Math.floor((ROWS-1)/2))))*2;
+  const sc=1+(Math.floor(Math.random()*(Math.floor((COLS-1)/2))))*2;
+  grid[sr][sc].wall=false; carve(sr,sc);
+  placeStartEnd();
+}
+
+function mazePrim() {
+  for (let r=0; r<ROWS; r++) for (let c=0; c<COLS; c++) grid[r][c].wall=true;
+  const inMaze=new Set(), walls=[];
+  const sr=1,sc=1; grid[sr][sc].wall=false; inMaze.add(`${sr},${sc}`);
+  const addWalls=(r,c)=>{[[0,2],[2,0],[0,-2],[-2,0]].forEach(([dr,dc])=>{const nr=r+dr,nc=c+dc;if(nr>0&&nr<ROWS-1&&nc>0&&nc<COLS-1)walls.push([r,c,nr,nc]);})};
+  addWalls(sr,sc);
+  while (walls.length) {
+    const idx=Math.floor(Math.random()*walls.length);
+    const [r1,c1,r2,c2]=walls.splice(idx,1)[0];
+    if (!inMaze.has(`${r2},${c2}`)) {
+      grid[r2][c2].wall=false; grid[(r1+r2)/2][(c1+c2)/2].wall=false;
+      inMaze.add(`${r2},${c2}`); addWalls(r2,c2);
+    }
+  }
+  placeStartEnd();
+}
+
+function mazeRandom() {
+  for (let r=0; r<ROWS; r++) for (let c=0; c<COLS; c++) grid[r][c].wall = Math.random()<0.32;
+  placeStartEnd();
+}
+
+function mazeSpiral() {
+  let top=0,bot=ROWS-1,left=0,right=COLS-1,dir=0,fill=true;
+  while (top<=bot&&left<=right) {
+    if (dir===0) { for(let c=left;c<=right;c++) grid[top][c].wall=fill; top++; }
+    else if(dir===1) { for(let r=top;r<=bot;r++) grid[r][right].wall=fill; right--; }
+    else if(dir===2) { for(let c=right;c>=left;c--) grid[bot][c].wall=fill; bot--; }
+    else { for(let r=bot;r>=top;r--) grid[r][left].wall=fill; left++; }
+    dir=(dir+1)%4; fill=!fill;
+  }
+  placeStartEnd();
+}
+
+function mazeRooms() {
+  for (let i=0; i<8; i++) {
+    const rr=1+Math.floor(Math.random()*(ROWS-4));
+    const rc=1+Math.floor(Math.random()*(COLS-4));
+    const rh=2+Math.floor(Math.random()*6);
+    const rw=2+Math.floor(Math.random()*8);
+    for (let r=rr; r<Math.min(rr+rh,ROWS-1); r++)
+      for (let c=rc; c<Math.min(rc+rw,COLS-1); c++) grid[r][c].wall=true;
+    const doorR=rr+Math.floor(Math.random()*rh);
+    const doorC=rc+Math.floor(Math.random()*rw);
+    if (doorR<ROWS&&doorC<COLS) grid[Math.min(doorR,ROWS-1)][Math.min(doorC,COLS-1)].wall=false;
+  }
+  placeStartEnd();
+}
+
+function mazeDiagonal() {
+  for (let r=0; r<ROWS; r++) for (let c=0; c<COLS; c++) { const d=(r+c)%4; grid[r][c].wall=(d===0); }
+  placeStartEnd();
+}
+
+function placeStartEnd() {
+  startNode = grid[Math.floor(ROWS/2)][1]; startNode.wall=false; startNode.state='start';
+  endNode   = grid[Math.floor(ROWS/2)][COLS-2]; endNode.wall=false; endNode.state='end';
+}
+
+// ============================================================
+// INIT
+// ============================================================
+initGrid();
+resizeCanvas();
+selectAlgo('bfs');
+updateCompTable();
+notify('Draw walls, select an algorithm, then click Visualize!');
+</script>
+</body>
+</html>
